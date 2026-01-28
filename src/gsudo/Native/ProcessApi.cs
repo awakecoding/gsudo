@@ -122,9 +122,6 @@ namespace gsudo.Native
         [DllImport("kernel32.dll", SetLastError = true)]
         internal static extern bool CloseHandle(IntPtr hObject);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        public static extern IntPtr LocalFree(IntPtr hMem);
-
         [DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto, SetLastError = true)]
         internal static extern bool GetExitCodeProcess(Microsoft.Win32.SafeHandles.SafeProcessHandle processHandle, out int exitCode);
 
@@ -191,10 +188,10 @@ namespace gsudo.Native
         #endregion
 
         #region Query Process Info
+        public const UInt32 SYNCHRONIZE = 0x00100000;
+        public const UInt32 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
         public const UInt32 PROCESS_QUERY_INFORMATION = 0x0400;
         public const UInt32 PROCESS_SET_INFORMATION = 0x0200;
-        public const UInt32 READ_CONTROL = 0x00020000;
-        public const UInt32 WRITE_DAC = 0x40000;
 
         [DllImport("kernel32.dll", SetLastError = true)]
         internal static extern IntPtr OpenProcess(UInt32 dwDesiredAccess, Boolean bInheritHandle, UInt32 dwProcessId);
@@ -206,10 +203,10 @@ namespace gsudo.Native
         /// <summary>Checks whether a process is being debugged.</summary>
         /// <remarks>
         /// The "remote" in CheckRemoteDebuggerPresent does not imply that the debugger
-        /// necessarily resides on a different computer; instead, it indicates that the 
+        /// necessarily resides on a different computer; instead, it indicates that the
         /// debugger resides in a separate and parallel process.
         /// <para/>
-        /// Use the IsDebuggerPresent function to detect whether the calling process 
+        /// Use the IsDebuggerPresent function to detect whether the calling process
         /// is running under the debugger.
         /// </remarks>
         [DllImport("Kernel32.dll", SetLastError = true, ExactSpelling = true)]
@@ -230,7 +227,7 @@ namespace gsudo.Native
         internal static extern bool CreatePipe(out SafeFileHandle hReadPipe, out SafeFileHandle hWritePipe, IntPtr lpPipeAttributes, uint nSize);
 
         [DllImport("kernel32.dll", SetLastError = true)]
-        internal static extern int ResumeThread(IntPtr hThread);
+        internal static extern uint ResumeThread(IntPtr hThread);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -238,16 +235,5 @@ namespace gsudo.Native
 
         [DllImport("kernel32.dll", SetLastError = true)]
         internal static extern UInt32 WaitForSingleObject(IntPtr hHandle, UInt32 dwMilliseconds);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        internal static extern bool DuplicateHandle(
-            IntPtr hSourceProcessHandle,
-            IntPtr hSourceHandle,
-            IntPtr hTargetProcessHandle,
-            out IntPtr lpTargetHandle,
-            uint dwDesiredAccess,
-            [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle,
-            uint dwOptions);
     }
 }

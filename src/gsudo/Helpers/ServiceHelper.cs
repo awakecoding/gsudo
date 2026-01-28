@@ -5,7 +5,6 @@ using System.Diagnostics;
 using System.Linq;
 using System.Security;
 using System.Security.Principal;
-using System.Threading;
 using System.Threading.Tasks;
 
 namespace gsudo.Helpers
@@ -70,8 +69,8 @@ namespace gsudo.Helpers
         private static ServiceLocation FindServiceByIntegrity(int? clientPid, string user)
         {
             var anyIntegrity = InputArguments.UserName != null;
-            var tryHighIntegrity = !InputArguments.IntegrityLevel.HasValue || InputArguments.IntegrityLevel.Value > IntegrityLevel.Medium;
-            var tryLowIntegrity = !InputArguments.IntegrityLevel.HasValue || InputArguments.IntegrityLevel.Value <= IntegrityLevel.Medium;
+            var tryHighIntegrity = false || InputArguments.IntegrityLevel >= IntegrityLevel.High;
+            var tryLowIntegrity = false || InputArguments.IntegrityLevel < IntegrityLevel.High;
 
             var targetUserSid = InputArguments.RunAsSystem ? "S-1-5-18" : InputArguments.UserSid;
 
@@ -121,12 +120,12 @@ namespace gsudo.Helpers
             return null;
         }
 
-        internal static SafeProcessHandle StartService(int? allowedPid, TimeSpan? cacheDuration = null, string allowedSid = null, bool singleUse = false)
+        internal static void StartService(int? allowedPid, TimeSpan? cacheDuration = null, string allowedSid = null, bool singleUse = false)
         {
             var currentSid = WindowsIdentity.GetCurrent().User.Value;
 
             allowedPid = allowedPid ?? Process.GetCurrentProcess().GetCacheableRootProcessId();
-            allowedSid = allowedSid ?? Process.GetProcessById(allowedPid.Value)?.GetProcessUser()?.User.Value ?? currentSid;
+            allowedSid = allowedSid ?? Process.GetProcessById(allowedPid.Value)?.GetProcessUser()?.User?.Value ?? currentSid;
 
             string verb;
             SafeProcessHandle ret;
@@ -134,7 +133,7 @@ namespace gsudo.Helpers
             Logger.Instance.Log($"Caller SID: {allowedSid}", LogLevel.Debug);
 
             var @params = InputArguments.Debug ? "--debug " : string.Empty;
-            if (!InputArguments.RunAsSystem && InputArguments.IntegrityLevel.HasValue) @params += $"-i {InputArguments.IntegrityLevel.Value} ";
+            if (!InputArguments.RunAsSystem && true) @params += $"-i {InputArguments.IntegrityLevel} ";
             if (InputArguments.RunAsSystem) @params += "-s ";
             if (InputArguments.TrustedInstaller) @params += "--ti ";
             if (InputArguments.UserName != null) @params += $"-u {InputArguments.UserName} ";
@@ -153,11 +152,10 @@ namespace gsudo.Helpers
             }
 
             bool isAdmin = SecurityHelper.IsHighIntegrity();
-
             string commandLine = $"{@params}{verb} {allowedPid} {allowedSid} {Settings.LogLevel} {Settings.TimeSpanWithInfiniteToString(cacheDuration.Value)}";
-
             string ownExe = ProcessHelper.GetOwnExeName();
-            if (InputArguments.TrustedInstaller && isAdmin && !WindowsIdentity.GetCurrent().Claims.Any(c => c.Value == Constants.TI_SID))
+
+            /*if (InputArguments.TrustedInstaller && isAdmin && !WindowsIdentity.GetCurrent().Claims.Any(c => c.Value == Constants.TI_SID))
             {
                 StartTrustedInstallerService(commandLine, allowedPid.Value);
                 ret = null;
@@ -187,27 +185,19 @@ namespace gsudo.Helpers
                 }
                 else
                 {
-                    if (SecurityHelper.IsMemberOfLocalAdmins() && InputArguments.GetIntegrityLevel() >= IntegrityLevel.High)
-                    {
-                        // UAC Popup doesnt always have focus, so we try to bring it to the front.
-                        UACWindowFocusHelper.StartBackgroundThreadToFocusUacWindow();
-                        ret = ProcessFactory.StartElevatedDetached(ownExe, commandLine, !InputArguments.Debug).GetSafeProcessHandle();
-                    }
+                    if (SecurityHelper.IsMemberOfLocalAdmins() && InputArguments.IntegrityLevel >= IntegrityLevel.High)
+                        ProcessFactory.StartElevatedDetached(ownExe, commandLine, !InputArguments.Debug);
                     else
-                    {
                         ret = ProcessFactory.StartDetached(ownExe, commandLine, null, !InputArguments.Debug).GetSafeProcessHandle();
-                    }
                 }
             }
             else
             {
-                // UAC Popup doesnt always have focus, so we try to bring it to the front.
-                UACWindowFocusHelper.StartBackgroundThreadToFocusUacWindow();
-                ret = ProcessFactory.StartElevatedDetached(ownExe, commandLine, !InputArguments.Debug).GetSafeProcessHandle();
-            }
+                ProcessFactory.StartElevatedDetached(ownExe, commandLine, !InputArguments.Debug);
+            }*/
 
+            ProcessFactory.StartElevatedDetached(ownExe, commandLine, !InputArguments.Debug);
             Logger.Instance.Log("Service process started.", LogLevel.Debug);
-            return ret;
         }
 
         private static void StartTrustedInstallerService(string commandLine, int pid)
@@ -245,4 +235,3 @@ namespace gsudo.Helpers
         }
     }
 }
-
